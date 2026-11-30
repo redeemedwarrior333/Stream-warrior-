@@ -27,36 +27,32 @@ jobs:
       - name: Create placeholder google-services.json
         run: |
           if [ ! -f google-services.json ]; then
-            cat > google-services.json <<'JSON'
-          {
-            "project_info": {
-              "project_number": "000000000000",
-              "project_id": "stream-warrior-placeholder",
-              "storage_bucket": "stream-warrior-placeholder.appspot.com"
-            },
-            "client": [
-              {
-                "client_info": {
-                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
-                  "android_client_info": { "package_name": "com.aistudio.streamwarrior.rwkxmq" }
-                },
-                "oauth_client": [],
-                "api_key": [{ "current_key": "AIzaSyA-PLACEHOLDER-0000000000000000000" }],
-                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
-              }
-            ],
-            "configuration_version": "1"
-          }
-          JSON
+          printf '%s\n' \
+          '{' \
+          '  "project_info": {' \
+          '    "project_number": "000000000000",' \
+          '    "project_id": "stream-warrior-placeholder",' \
+          '    "storage_bucket": "stream-warrior-placeholder.appspot.com"' \
+          '  },' \
+          '  "client": [' \
+          '    {' \
+          '      "client_info": {' \
+          '        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",' \
+          '        "android_client_info": { "package_name": "com.aistudio.streamwarrior.rwkxmq" }' \
+          '      },' \
+          '      "oauth_client": [],' \
+          '      "api_key": [{ "current_key": "AIzaSyA-PLACEHOLDER-0000000000000000000" }],' \
+          '      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }' \
+          '    }' \
+          '  ],' \
+          '  "configuration_version": "1"' \
+          '}' > google-services.json
           fi
 
       - name: Create debug keystore
         run: |
           if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore \
-              -storepass android -keypass android -alias androiddebugkey \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+          keytool -genkeypair -v -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
       - name: Build debug APK
