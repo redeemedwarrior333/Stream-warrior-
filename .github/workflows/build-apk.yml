@@ -3,8 +3,10 @@ name: Build APK
 on:
   push:
     branches: ["**"]
-    paths: [".github/workflows/build-apk.yml"]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -22,7 +24,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.1.0"
+          gradle-version: "9.3.1"
 
       - name: Create placeholder google-services.json
         run: |
@@ -48,6 +50,9 @@ jobs:
           '  "configuration_version": "1"' \
           '}' > google-services.json
           fi
+          # The google-services plugin only searches the application module,
+          # so the file must also exist in app/.
+          cp -f google-services.json app/google-services.json
 
       - name: Create debug keystore
         run: |
@@ -55,8 +60,8 @@ jobs:
           keytool -genkeypair -v -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build debug APK and run unit tests
+        run: gradle assembleDebug testDebugUnitTest --continue --no-daemon 2>&1 | tee build.log
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -64,3 +69,27 @@ jobs:
           name: StreamWarrior-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish diagnostics
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "repo: ${GITHUB_REPOSITORY} run: ${GITHUB_RUN_ID} sha: ${GITHUB_SHA}"
+            date -u
+            grep -E "BUILD SUCCESSFUL|BUILD FAILED" build.log || echo "no build result line found"
+            echo "---- compile errors / failed tasks ----"
+            grep -E "^e: |FAILED" build.log | head -60 || echo none
+            echo "---- failed test cases ----"
+            find app/build/reports/tests -name "classes.html" -exec grep -o "failed[^<]*" {} \; 2>/dev/null | head -20 || true
+            echo "---- last 300 lines of build log ----"
+            tail -n 300 build.log
+          } > report.txt || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git checkout -f -B ci-diagnostics
+          git add -f report.txt
+          git commit -m "CI diagnostics for run ${GITHUB_RUN_ID}" || true
+          git push -f origin ci-diagnostics
